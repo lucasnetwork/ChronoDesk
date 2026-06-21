@@ -5,5 +5,8 @@ edition = "2024"
 
 [dependencies]
 chrono = "0.4.45"
-iced = { version = "0.14", features = ["svg","tokio"] }
+iced = { version = "0.14",
+    default-features = false,
+    features = ["tiny-skia", "svg", "tokio", "x11", "wayland"]
+     }
 rusqlite = "0.40.1"

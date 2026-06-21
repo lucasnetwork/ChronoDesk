@@ -1,8 +1,8 @@
 -- Add migration script here
 -- Add migration script here
-CREATE TABLE tasks (
+CREATE TABLE IF NOT EXISTS tasks (
     id INTEGER PRIMARY KEY,
-    description TEXT NOT NULL,
-    start_time DATETIME NOT NULL,
-    end_time DATETIME NULL
+    description TEXT,
+    start_time INTEGER NOT NULL,
+    end_time INTEGER NULL
 );
