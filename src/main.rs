@@ -1,8 +1,10 @@
 mod presentation;
-use presentation::app::route::{update, view};
+
+use presentation::app::route::{App, subscription, update, view};
 
 fn main() -> iced::Result {
-    println!("Hello, world!");
-
-    iced::run(update, view)
+    iced::application(App::default, update, view)
+        .title("ChronoDesk")
+        .subscription(subscription)
+        .run()
 }

@@ -1,4 +1,6 @@
-use iced::Element;
+use std::time::Duration;
+
+use iced::{Element, Subscription, time};
 
 use crate::presentation::{message::Message, timer::view::TimerScreen};
 pub struct App {
@@ -26,6 +28,18 @@ pub fn update(app: &mut App, message: Message) {
             println!("update called");
             app.screen = Screen::Timer(TimerScreen::default());
         }
+        Message::Tick(_) => match &mut app.screen {
+            Screen::Timer(timer) => {
+                if (timer.is_running) {
+                    timer.elapsed_seconds += 1;
+                }
+            }
+        },
+        Message::Timer(timer_message) => match &mut app.screen {
+            Screen::Timer(timer) => {
+                timer.update(timer_message);
+            }
+        },
     }
 }
 
@@ -34,7 +48,11 @@ pub fn view(app: &App) -> Element<'_, Message> {
     use crate::presentation::layouts::dashboard::app_layout;
 
     let (content, active_header, active_sidebar) = match &app.screen {
-        Screen::Timer(screen) => (screen.view(), "timer", "timer"),
+        Screen::Timer(screen) => (screen.view().map(Message::Timer), "timer", "timer"),
     };
     app_layout(content, active_header)
+}
+
+pub fn subscription(_app: &App) -> Subscription<Message> {
+    time::every(Duration::from_secs(1)).map(Message::Tick)
 }

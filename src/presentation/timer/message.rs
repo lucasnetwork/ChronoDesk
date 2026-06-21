@@ -1,2 +1,5 @@
 #[derive(Debug, Clone)]
-pub enum TimerMessage {}
+pub enum TimerMessage {
+    DescriptionTaskChanged(String),
+    ToggleTimer,
+}
