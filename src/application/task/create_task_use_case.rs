@@ -11,12 +11,7 @@ impl CreateTaskUseCase {
         Self { repository }
     }
 
-    pub fn execute(&self, task: crate::domain::entities::task::NewTask) -> Result<(), String> {
-        println!("task saved");
-        let result = &self.repository.create(task);
-        match result {
-            Ok(_) => Ok(()),
-            Err(e) => Err(e.to_string()),
-        }
+    pub fn execute(&self, task: crate::domain::entities::task::NewTask) -> Result<i64, String> {
+        self.repository.create(task)
     }
 }

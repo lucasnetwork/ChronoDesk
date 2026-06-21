@@ -3,8 +3,9 @@ use std::sync::Arc;
 use crate::{
     application::task::{
         create_task_use_case::CreateTaskUseCase, list_task_use_case::ListTaskUseCase,
+        update_task_use_case::UpdateTaskUseCase,
     },
-    domain::entities::task::NewTask,
+    domain::entities::task::{NewTask, UpdateTask},
     infrastructure::persistence::{sql_task_repository::SqliteTaskRepository, sqlite_connection},
     presentation::{message::Message, timer::message::TimerMessage, widgets::input::default_input},
 };
@@ -18,6 +19,7 @@ use iced::{
 pub struct TimerScreen {
     pub elapsed_seconds: u64,
     pub is_running: bool,
+    pub current_task_id: Option<i64>,
     pub descriptionTask: String,
     pub tasks: Vec<NewTask>,
 }
@@ -66,10 +68,10 @@ impl TimerScreen {
                 }
             }
             TimerMessage::ToggleTimer => {
+                let conn = sqlite_connection::establish_connection()
+                    .expect("Failed to connect to the database");
+                let repo = Arc::new(SqliteTaskRepository::new(conn));
                 if (!&self.is_running) {
-                    let conn = sqlite_connection::establish_connection()
-                        .expect("Failed to connect to the database");
-                    let repo = Arc::new(SqliteTaskRepository::new(conn));
                     let create_task_uc = CreateTaskUseCase::new(repo);
                     let task = NewTask {
                         description: Some(self.descriptionTask.to_string()),
@@ -78,8 +80,34 @@ impl TimerScreen {
                     };
                     let result = create_task_uc.execute(task);
                     match result {
-                        Ok(_) => {
+                        Ok(id) => {
                             println!("Task created successfully");
+
+                            // Reload list after creating task
+                            if let Err(e) = self.load_tasks() {
+                                println!("Error loading tasks: {}", e);
+                            }
+                            self.is_running = !self.is_running;
+                            self.current_task_id = Some(id);
+                        }
+                        Err(e) => println!("Error creating task: {}", e),
+                    }
+                } else {
+                    if (self.current_task_id.is_none()) {
+                        println!("No current task to update");
+                        return;
+                    }
+                    let update_task_uc = UpdateTaskUseCase::new(repo);
+                    let task = UpdateTask {
+                        description: Some(self.descriptionTask.to_string()),
+                        start_time: None,
+                        end_time: Some(chrono::Utc::now().timestamp()),
+                        id: self.current_task_id.unwrap(),
+                    };
+                    let result = update_task_uc.execute(task);
+                    match result {
+                        Ok(_) => {
+                            println!("Task updated successfully");
 
                             // Reload list after creating task
                             if let Err(e) = self.load_tasks() {
@@ -88,8 +116,10 @@ impl TimerScreen {
                         }
                         Err(e) => println!("Error creating task: {}", e),
                     }
-                };
-                self.is_running = !self.is_running;
+                    self.is_running = !self.is_running;
+                    self.current_task_id = None;
+                    self.elapsed_seconds = 0;
+                }
             }
         }
     }
@@ -158,9 +188,10 @@ impl TimerScreen {
 
                         let date = format_date(task.start_time);
                         let mut end_date = "".to_string();
-                        if let Some(end_time) = task.end_time {
-                            end_date = format_date(end_time);
+                        if task.end_time != None {
+                            end_date = format_date(task.end_time.unwrap());
                         }
+                        println!("Task: {}, Start: {}, End: {}", description, date, end_date);
 
                         row![text(description), text(date), text(end_date)]
                             .spacing(16)
