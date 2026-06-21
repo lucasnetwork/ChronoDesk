@@ -1,5 +1,10 @@
-use crate::presentation::{
-    message::Message, timer::message::TimerMessage, widgets::input::default_input,
+use std::sync::Arc;
+
+use crate::{
+    application::task::create_task_use_case::CreateTaskUseCase,
+    domain::entities::task::NewTask,
+    infrastructure::persistence::{sql_task_repository::SqliteTaskRepository, sqlite_connection},
+    presentation::{message::Message, timer::message::TimerMessage, widgets::input::default_input},
 };
 use iced::{
     Border, Element, Length,
@@ -28,6 +33,22 @@ impl TimerScreen {
                 self.descriptionTask = value;
             }
             TimerMessage::ToggleTimer => {
+                if (!&self.is_running) {
+                    let conn = sqlite_connection::establish_connection()
+                        .expect("Failed to connect to the database");
+                    let repo = Arc::new(SqliteTaskRepository::new(conn));
+                    let create_task_uc = CreateTaskUseCase::new(repo);
+                    let task = NewTask {
+                        description: Some(self.descriptionTask.to_string()),
+                        start_time: chrono::Utc::now().timestamp(),
+                        end_time: None,
+                    };
+                    let result = create_task_uc.execute(task);
+                    match result {
+                        Ok(_) => println!("Task created successfully"),
+                        Err(e) => println!("Error creating task: {}", e),
+                    }
+                };
                 self.is_running = !self.is_running;
             }
         }

@@ -1,3 +1,6 @@
+mod application;
+mod domain;
+mod infrastructure;
 mod presentation;
 
 use presentation::app::route::{App, subscription, update, view};

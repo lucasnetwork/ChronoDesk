@@ -53,6 +53,11 @@ pub fn view(app: &App) -> Element<'_, Message> {
     app_layout(content, active_header)
 }
 
-pub fn subscription(_app: &App) -> Subscription<Message> {
-    time::every(Duration::from_secs(1)).map(Message::Tick)
+pub fn subscription(app: &App) -> Subscription<Message> {
+    match &app.screen {
+        Screen::Timer(timer) if timer.is_running => {
+            time::every(Duration::from_secs(1)).map(Message::Tick)
+        }
+        _ => Subscription::none(),
+    }
 }
