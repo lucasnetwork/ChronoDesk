@@ -1,7 +1,9 @@
 use std::sync::Arc;
 
 use crate::{
-    application::task::create_task_use_case::CreateTaskUseCase,
+    application::task::{
+        create_task_use_case::CreateTaskUseCase, list_task_use_case::ListTaskUseCase,
+    },
     domain::entities::task::NewTask,
     infrastructure::persistence::{sql_task_repository::SqliteTaskRepository, sqlite_connection},
     presentation::{message::Message, timer::message::TimerMessage, widgets::input::default_input},
@@ -17,6 +19,7 @@ pub struct TimerScreen {
     pub elapsed_seconds: u64,
     pub is_running: bool,
     pub descriptionTask: String,
+    pub tasks: Vec<NewTask>,
 }
 
 fn format_time(total_seconds: u64) -> String {
@@ -26,11 +29,41 @@ fn format_time(total_seconds: u64) -> String {
     format!("{:02}:{:02}:{:02}", hours, minutes, seconds)
 }
 
+fn format_date(timestamp: i64) -> String {
+    chrono::DateTime::from_timestamp(timestamp, 0)
+        .map(|date| date.format("%d/%m/%Y %H:%M").to_string())
+        .unwrap_or_else(|| "Invalid date".to_string())
+}
+
 impl TimerScreen {
+    pub fn new() -> Self {
+        let mut screen = Self::default();
+
+        if let Err(e) = screen.load_tasks() {
+            println!("Error loading tasks: {}", e);
+        }
+        println!("TimerScreen initialized with {} tasks", screen.tasks.len());
+
+        screen
+    }
+    fn load_tasks(&mut self) -> Result<(), String> {
+        let conn =
+            sqlite_connection::establish_connection().expect("Failed to connect to the database");
+        let repo = Arc::new(SqliteTaskRepository::new(conn));
+        let list_task_uc = ListTaskUseCase::new(repo);
+        let result = list_task_uc.execute();
+        self.tasks = result?;
+        Ok(())
+    }
     pub fn update(&mut self, message: TimerMessage) {
         match message {
             TimerMessage::DescriptionTaskChanged(value) => {
                 self.descriptionTask = value;
+            }
+            TimerMessage::LoadTasks => {
+                if let Err(e) = self.load_tasks() {
+                    println!("Error loading tasks: {}", e);
+                }
             }
             TimerMessage::ToggleTimer => {
                 if (!&self.is_running) {
@@ -45,7 +78,14 @@ impl TimerScreen {
                     };
                     let result = create_task_uc.execute(task);
                     match result {
-                        Ok(_) => println!("Task created successfully"),
+                        Ok(_) => {
+                            println!("Task created successfully");
+
+                            // Reload list after creating task
+                            if let Err(e) = self.load_tasks() {
+                                println!("Error loading tasks: {}", e);
+                            }
+                        }
                         Err(e) => println!("Error creating task: {}", e),
                     }
                 };
@@ -108,7 +148,26 @@ impl TimerScreen {
             ]
             .width(Length::Fill)
             .spacing(16),
-            row![].spacing(16)
+            row![].spacing(16),
+            text("Task History").size(24),
+            column(
+                self.tasks
+                    .iter()
+                    .map(|task| {
+                        let description = task.description.as_deref().unwrap_or("No description");
+
+                        let date = format_date(task.start_time);
+                        let mut end_date = "".to_string();
+                        if let Some(end_time) = task.end_time {
+                            end_date = format_date(end_time);
+                        }
+
+                        row![text(description), text(date), text(end_date)]
+                            .spacing(16)
+                            .into()
+                    })
+                    .collect::<Vec<Element<TimerMessage>>>()
+            )
         ]
         .padding(32)
         .into()

@@ -22,4 +22,27 @@ impl TaskRepository for SqliteTaskRepository {
             .map_err(|e| e.to_string())?;
         Ok(())
     }
+    fn list(&self) -> Result<Vec<NewTask>, String> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT description, start_time, end_time FROM tasks")
+            .map_err(|e| e.to_string())?;
+
+        let task_iter = stmt
+            .query_map([], |row| {
+                Ok(NewTask {
+                    description: row.get(0)?,
+                    start_time: row.get(1)?,
+                    end_time: row.get(2)?,
+                })
+            })
+            .map_err(|e| e.to_string())?;
+
+        let mut tasks = Vec::new();
+        for task in task_iter {
+            tasks.push(task.map_err(|e| e.to_string())?);
+        }
+
+        Ok(tasks)
+    }
 }

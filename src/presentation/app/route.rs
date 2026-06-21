@@ -14,7 +14,7 @@ pub enum Screen {
 impl Default for App {
     fn default() -> Self {
         Self {
-            screen: Screen::Timer(TimerScreen::default()),
+            screen: Screen::Timer(TimerScreen::new()),
         }
     }
 }
@@ -26,7 +26,7 @@ pub fn update(app: &mut App, message: Message) {
     match message {
         Message::GoToTimer => {
             println!("update called");
-            app.screen = Screen::Timer(TimerScreen::default());
+            app.screen = Screen::Timer(TimerScreen::new());
         }
         Message::Tick(_) => match &mut app.screen {
             Screen::Timer(timer) => {
